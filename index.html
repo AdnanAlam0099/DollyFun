@@ -79,6 +79,7 @@ dialog::backdrop{background:rgba(3,0,10,.74);backdrop-filter:blur(6px)}
 .btn-ghost{padding:12px 20px;border-radius:999px;background:rgba(255,255,255,.12);border:1px solid var(--line);font-weight:700}
 .btn-primary{padding:12px 24px;border-radius:999px;font-weight:800;color:#fff;background:linear-gradient(135deg,var(--pink),var(--violet));box-shadow:0 10px 28px rgba(255,46,126,.4)}
 #commentList{max-height:42dvh;overflow:auto}
+.visit-stats{margin-top:14px;padding:12px 14px;border-radius:16px;background:rgba(255,255,255,.08);border:1px solid var(--line);font-size:14px;font-weight:700;text-align:center}
 #commentList .c{padding:10px 2px;border-bottom:1px solid var(--line);font-size:14.5px;line-height:1.45;word-wrap:break-word}
 #commentList .none{color:var(--muted);padding:14px 2px;font-size:14px}
 #toast{position:fixed;z-index:60;left:50%;bottom:calc(var(--nav-h) + 78px + env(safe-area-inset-bottom,0px));transform:translate(-50%,20px);opacity:0;pointer-events:none;background:rgba(28,18,44,.94);border:1px solid var(--line);padding:12px 20px;border-radius:999px;font-size:14.5px;font-weight:700;transition:.3s;max-width:92vw;text-align:center;box-shadow:0 14px 40px rgba(0,0,0,.5)}
@@ -133,6 +134,7 @@ dialog::backdrop{background:rgba(3,0,10,.74);backdrop-filter:blur(6px)}
 <dialog id="aboutDialog"><div class="sheet">
   <h2>About Dolly Fun 🎬</h2>
   <p>Dolly Fun is a short-video website . Scroll to watch reels, double-tap to like, and leave a comment. New videos are added by the owner — follow for more!</p>
+  <p class="visit-stats" id="aboutVisitStats" hidden></p>
   <div class="row"><button class="btn-primary" id="closeAbout">Close</button></div>
 </div></dialog>
 
@@ -150,6 +152,7 @@ dialog::backdrop{background:rgba(3,0,10,.74);backdrop-filter:blur(6px)}
 <dialog id="ownerDialog"><div class="sheet">
   <h2>Owner 🔐</h2>
   <p id="ownerStatus">Sign in to upload videos. Viewers cannot upload.</p>
+  <p class="visit-stats" id="ownerVisitStats" hidden></p>
   <div id="loginBox">
     <label for="ownerEmail">Email</label>
     <input type="email" id="ownerEmail" autocomplete="email" placeholder="Your email">
@@ -450,7 +453,7 @@ document.getElementById("homeBtn").addEventListener("click", () => {
   feed.scrollTo({ top:0, behavior:"smooth" });
 });
 const aboutDialog = document.getElementById("aboutDialog");
-document.getElementById("aboutBtn").addEventListener("click", () => aboutDialog.showModal());
+document.getElementById("aboutBtn").addEventListener("click", () => { aboutDialog.showModal(); refreshVisitStats(); });
 document.getElementById("closeAbout").addEventListener("click", () => aboutDialog.close());
 
 
@@ -488,6 +491,56 @@ function finishLoader(){
     } else setLoadPct(loadPct+Math.max(2,Math.round((100-loadPct)*0.35)));
   },45);
 }
+
+/* visitor counter: one row per browser session in public.visits.
+   Fails silently if the table does not exist yet. */
+let visitStats = null;
+function visitorId(){
+  try{
+    let id = localStorage.getItem("dollyfun-visitor");
+    if(!id){
+      id = (window.crypto && crypto.randomUUID) ? crypto.randomUUID()
+        : "v-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 12);
+      localStorage.setItem("dollyfun-visitor", id);
+    }
+    return id;
+  }catch(e){ return null; }
+}
+function drawVisitStats(){
+  const text = visitStats
+    ? "👀 " + fmt(visitStats.total) + " visits · " + fmt(visitStats.unique) + " visitors"
+    : "";
+  const aboutEl = document.getElementById("aboutVisitStats");
+  if(aboutEl){ aboutEl.textContent = text; aboutEl.hidden = !visitStats; }
+  const ownerEl = document.getElementById("ownerVisitStats");
+  if(ownerEl){ ownerEl.textContent = text; ownerEl.hidden = !(visitStats && ownerUser); }
+}
+async function refreshVisitStats(){
+  if(!sb) return;
+  try{
+    const {data, error} = await sb.from("visits").select("visitor_id");
+    if(error || !data) return;
+    visitStats = {
+      total: data.length,
+      unique: new Set(data.map(r => String(r.visitor_id))).size
+    };
+    drawVisitStats();
+  }catch(e){}
+}
+async function logVisit(){
+  if(!sb) return;
+  try{
+    const id = visitorId();
+    if(!id) return;
+    let logged = false;
+    try{ logged = !!sessionStorage.getItem("dollyfun-visit-logged"); }catch(e){}
+    if(!logged){
+      const {error} = await sb.from("visits").insert({visitor_id: id});
+      if(!error){ try{ sessionStorage.setItem("dollyfun-visit-logged", "1"); }catch(e){} }
+    }
+    await refreshVisitStats();
+  }catch(e){}
+}
 async function loadVideos(){
   try{
     if(!sb){ feedLoaded=true; render(); return; }
@@ -507,13 +560,14 @@ function updateOwnerUI(){
   loginBox.hidden=logged; uploadBox.hidden=!logged;
   document.getElementById("ownerBtn").textContent=logged?"Upload":"Owner";
   ownerStatus.textContent=logged?("Signed in as "+ownerUser.email+". Upload a video from your gallery."):"Sign in to upload videos. Viewers cannot upload.";
+  drawVisitStats();
 }
 async function refreshSession(){
   if(!sb) return;
   const {data}=await sb.auth.getSession();
   ownerUser=data.session?data.session.user:null; updateOwnerUI();
 }
-document.getElementById("ownerBtn").addEventListener("click",()=>{updateOwnerUI();ownerDialog.showModal();});
+document.getElementById("ownerBtn").addEventListener("click",()=>{updateOwnerUI();ownerDialog.showModal();refreshVisitStats();});
 document.getElementById("closeOwner").addEventListener("click",()=>ownerDialog.close());
 document.getElementById("closeOwner2").addEventListener("click",()=>ownerDialog.close());
 document.getElementById("signInBtn").addEventListener("click",async()=>{
@@ -586,6 +640,7 @@ refreshSession();
 
 render();
 loadVideos();
+logVisit();
 </script>
 </body>
 </html>
