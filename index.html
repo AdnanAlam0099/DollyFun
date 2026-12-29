@@ -17,6 +17,8 @@ header>*{pointer-events:auto}
 .logo{font-size:24px;font-weight:800;text-shadow:0 2px 10px rgba(0,0,0,.6)}
 .logo span{color:var(--pink)}
 .logo small{display:block;font-size:11px;font-weight:600;color:var(--muted);letter-spacing:.6px;text-transform:uppercase}
+#ownerBtn{height:44px;padding:0 16px;border-radius:999px;font-size:14px;font-weight:700;background:rgba(255,255,255,.16);backdrop-filter:blur(8px)}
+.head-btns{display:flex;gap:10px;align-items:center}
 #soundBtn{width:44px;height:44px;border-radius:50%;font-size:20px;background:rgba(255,255,255,.16);backdrop-filter:blur(8px);display:flex;align-items:center;justify-content:center}
 #feed{height:100dvh;overflow-y:auto;overscroll-behavior:contain;scroll-snap-type:y mandatory;scrollbar-width:none}
 #feed::-webkit-scrollbar{display:none}
@@ -51,8 +53,10 @@ dialog::backdrop{background:rgba(0,0,0,.72)}
 .sheet h2{font-size:21px;margin-bottom:8px}
 .sheet p{color:var(--muted);line-height:1.55;font-size:14.5px}
 .sheet label{display:block;font-size:13px;font-weight:700;color:var(--muted);margin:14px 0 6px}
-.sheet input[type="text"],.sheet input[type="search"]{width:100%;padding:13px 14px;border-radius:14px;color:#fff;background:#0d0d13;border:1px solid var(--line);outline:none}
+.sheet input[type="text"],.sheet input[type="search"],.sheet input[type="email"],.sheet input[type="password"],.sheet input[type="file"]{width:100%;padding:13px 14px;border-radius:14px;color:#fff;background:#0d0d13;border:1px solid var(--line);outline:none}
 .sheet input:focus{border-color:var(--pink)}
+.row.wrap{flex-wrap:wrap}
+.btn-primary:disabled{opacity:.55}
 .row{display:flex;gap:10px;justify-content:flex-end;margin-top:20px}
 .btn-ghost{padding:12px 20px;border-radius:999px;background:rgba(255,255,255,.12);font-weight:700}
 .btn-primary{padding:12px 24px;border-radius:999px;font-weight:800;color:#fff;background:linear-gradient(135deg,var(--pink),var(--pink2))}
@@ -67,7 +71,7 @@ dialog::backdrop{background:rgba(0,0,0,.72)}
 <body>
 <header>
   <div class="logo">Dolly <span>Fun</span><small>Watch reels</small></div>
-  <button id="soundBtn" aria-label="Turn sound on or off">🔇</button>
+  <div class="head-btns"><button id="ownerBtn">Owner</button><button id="soundBtn" aria-label="Turn sound on or off">🔇</button></div>
 </header>
 
 <main id="feed" aria-label="Dolly Fun video feed"></main>
@@ -105,8 +109,38 @@ dialog::backdrop{background:rgba(0,0,0,.72)}
   </div>
 </div></dialog>
 
+<dialog id="ownerDialog"><div class="sheet">
+  <h2>Owner 🔐</h2>
+  <p id="ownerStatus">Sign in to upload videos. Viewers cannot upload.</p>
+  <div id="loginBox">
+    <label for="ownerEmail">Email</label>
+    <input type="email" id="ownerEmail" autocomplete="email" placeholder="Your email">
+    <label for="ownerPassword">Password</label>
+    <input type="password" id="ownerPassword" autocomplete="current-password" placeholder="Your password">
+    <div class="row wrap">
+      <button class="btn-ghost" id="closeOwner">Close</button>
+      <button class="btn-ghost" id="signUpBtn">Create owner account</button>
+      <button class="btn-primary" id="signInBtn">Sign in</button>
+    </div>
+  </div>
+  <div id="uploadBox" hidden>
+    <label for="uploadFile">Video from your gallery (max 50 MB)</label>
+    <input type="file" id="uploadFile" accept="video/*">
+    <label for="uploadTitle">Video name</label>
+    <input type="text" id="uploadTitle" maxlength="120" placeholder="Video name">
+    <label for="uploadCaption">Caption</label>
+    <input type="text" id="uploadCaption" maxlength="300" placeholder="Caption">
+    <div class="row wrap">
+      <button class="btn-ghost" id="signOutBtn">Sign out</button>
+      <button class="btn-ghost" id="closeOwner2">Close</button>
+      <button class="btn-primary" id="uploadBtn">Upload video</button>
+    </div>
+  </div>
+</div></dialog>
+
 <div id="toast" role="status"></div>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 "use strict";
 /* ============================================================
@@ -131,10 +165,11 @@ dialog::backdrop{background:rgba(0,0,0,.72)}
    without it. See SUPABASE_SETUP.md.
    ============================================================ */
 const SHOW_ADS = false;
-const SUPABASE_URL = "";
-const SUPABASE_ANON_KEY = "";
+const SUPABASE_URL = "https://qxshhwdrexylqzpqnlfq.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable_92KzGMgCusjhMzu1UkN4vg_k4irwIzG";
+const sb = window.supabase ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
 
-const VIDEOS = [
+let VIDEOS = [
   // Owner: add videos here, newest first. Example:
   // { id:"waterfalls-1", src:"videos/top3-waterfalls.mp4", name:"DollyFun",
   //   caption:"Top 3 Waterfalls 😍 #1 is unreal! #waterfall #nature #dollyfun" },
@@ -201,7 +236,7 @@ function reelEl(v){
   sec.innerHTML =
     '<video loop playsinline preload="metadata" ' + (soundOn ? "" : "muted") + ' src="' + esc(v.src) + '"></video>' +
     '<div class="paused-badge">▶</div><div class="heart-pop">♥</div>' +
-    '<div class="meta"><div class="name">@' + esc(v.name || "DollyFun") + '</div>' +
+    '<div class="meta"><div class="name">' + esc(v.title || v.name || "DollyFun") + '</div>' +
     (v.caption ? '<div class="caption">' + esc(v.caption) + '</div>' : "") + '</div>' +
     '<div class="actions">' +
       '<button class="btn like' + (s.liked ? " liked" : "") + '" aria-label="Like">♥</button>' +
@@ -296,7 +331,7 @@ const searchDialog = document.getElementById("searchDialog");
 const searchInput = document.getElementById("searchInput");
 function applySearch(){
   const q = searchInput.value.trim().toLowerCase();
-  shown = q ? VIDEOS.filter(v => ((v.caption||"") + " " + (v.name||"")).toLowerCase().includes(q))
+  shown = q ? VIDEOS.filter(v => ((v.title||"") + " " + (v.caption||"") + " " + (v.name||"")).toLowerCase().includes(q))
             : VIDEOS.slice();
   searchDialog.close(); render();
   feed.scrollTo({ top:0 });
@@ -326,7 +361,84 @@ const aboutDialog = document.getElementById("aboutDialog");
 document.getElementById("aboutBtn").addEventListener("click", () => aboutDialog.showModal());
 document.getElementById("closeAbout").addEventListener("click", () => aboutDialog.close());
 
+
+/* Supabase public feed + owner login/upload */
+const ownerDialog=document.getElementById("ownerDialog");
+const ownerStatus=document.getElementById("ownerStatus");
+const loginBox=document.getElementById("loginBox");
+const uploadBox=document.getElementById("uploadBox");
+let ownerUser=null;
+async function loadVideos(){
+  if(!sb){ render(); return; }
+  const {data,error}=await sb.from("videos").select("id,title,caption,video_url,storage_path,created_at").order("created_at",{ascending:false});
+  if(error){ console.error(error); render(); return; }
+  VIDEOS=(data||[]).map(r=>({id:r.id,title:r.title||"",name:"DollyFun",caption:r.caption||"",src:r.video_url}));
+  shown=VIDEOS.slice(); render();
+}
+function updateOwnerUI(){
+  const logged=!!ownerUser;
+  loginBox.hidden=logged; uploadBox.hidden=!logged;
+  document.getElementById("ownerBtn").textContent=logged?"Upload":"Owner";
+  ownerStatus.textContent=logged?("Signed in as "+ownerUser.email+". Upload a video from your gallery."):"Sign in to upload videos. Viewers cannot upload.";
+}
+async function refreshSession(){
+  if(!sb) return;
+  const {data}=await sb.auth.getSession();
+  ownerUser=data.session?data.session.user:null; updateOwnerUI();
+}
+document.getElementById("ownerBtn").addEventListener("click",()=>{updateOwnerUI();ownerDialog.showModal();});
+document.getElementById("closeOwner").addEventListener("click",()=>ownerDialog.close());
+document.getElementById("closeOwner2").addEventListener("click",()=>ownerDialog.close());
+document.getElementById("signInBtn").addEventListener("click",async()=>{
+  const email=document.getElementById("ownerEmail").value.trim();
+  const password=document.getElementById("ownerPassword").value;
+  if(!email||!password){toast("Enter email and password.");return;}
+  const {data,error}=await sb.auth.signInWithPassword({email,password});
+  if(error){toast(error.message);return;}
+  ownerUser=data.user; updateOwnerUI(); toast("Welcome, owner! 🔐");
+});
+document.getElementById("signUpBtn").addEventListener("click",async()=>{
+  const email=document.getElementById("ownerEmail").value.trim();
+  const password=document.getElementById("ownerPassword").value;
+  if(!email||!password){toast("Enter email and password first.");return;}
+  const {data,error}=await sb.auth.signUp({email,password});
+  if(error){toast(error.message);return;}
+  if(data.session){ownerUser=data.user;updateOwnerUI();toast("Owner account created! 🎉");}
+  else toast("Check your email to confirm, then sign in.");
+});
+document.getElementById("signOutBtn").addEventListener("click",async()=>{
+  await sb.auth.signOut(); ownerUser=null; updateOwnerUI(); toast("Signed out.");
+});
+document.getElementById("uploadBtn").addEventListener("click",async()=>{
+  const file=document.getElementById("uploadFile").files[0];
+  const title=document.getElementById("uploadTitle").value.trim();
+  const caption=document.getElementById("uploadCaption").value.trim();
+  if(!file){toast("Choose a video first.");return;}
+  if(!title){toast("Give the video a name.");return;}
+  if(file.size>50*1024*1024){toast("Video is over 50 MB.");return;}
+  const btn=document.getElementById("uploadBtn");
+  btn.disabled=true; btn.textContent="Uploading…";
+  try{
+    const ext=(file.name.split(".").pop()||"mp4").toLowerCase().replace(/[^a-z0-9]/g,"")||"mp4";
+    const path=Date.now()+"-"+Math.random().toString(36).slice(2,10)+"."+ext;
+    const up=await sb.storage.from("videos").upload(path,file,{contentType:file.type||"video/mp4",upsert:false});
+    if(up.error) throw up.error;
+    const pub=sb.storage.from("videos").getPublicUrl(path);
+    const ins=await sb.from("videos").insert({title,caption,video_url:pub.data.publicUrl,storage_path:path});
+    if(ins.error) throw ins.error;
+    document.getElementById("uploadFile").value="";
+    document.getElementById("uploadTitle").value="";
+    document.getElementById("uploadCaption").value="";
+    ownerDialog.close(); await loadVideos(); feed.scrollTo({top:0});
+    toast("Video uploaded! 🎉");
+  }catch(e){ console.error(e); toast(e.message||"Upload failed."); }
+  finally{ btn.disabled=false; btn.textContent="Upload video"; }
+});
+if(sb) sb.auth.onAuthStateChange((_e,session)=>{ownerUser=session?session.user:null;updateOwnerUI();});
+refreshSession();
+
 render();
+loadVideos();
 </script>
 </body>
 </html>
