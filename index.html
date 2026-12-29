@@ -90,7 +90,7 @@ dialog::backdrop{background:rgba(0,0,0,.72)}
 
 <dialog id="aboutDialog"><div class="sheet">
   <h2>About Dolly Fun 🎬</h2>
-  <p>Dolly Fun is a short-video website by <b>MrNandaTV</b>. Scroll to watch reels, double-tap to like, and leave a comment. New videos are added by the owner — follow for more!</p>
+  <p>Dolly Fun is a short-video website . Scroll to watch reels, double-tap to like, and leave a comment. New videos are added by the owner — follow for more!</p>
   <div class="row"><button class="btn-primary" id="closeAbout">Close</button></div>
 </div></dialog>
 
@@ -119,7 +119,7 @@ dialog::backdrop{background:rgba(0,0,0,.72)}
       (keep it small, ideally under 6 MB, vertical MP4).
    2. Add one line to the VIDEOS list below, newest first:
       { id:"unique-id", src:"videos/my-video.mp4",
-        name:"MrNandaTV", caption:"My caption #dollyfun" },
+        name:"DollyFun", caption:"My caption #dollyfun" },
    3. Publish. Every visitor then sees the same videos.
 
    ADS (later): when AdSense is approved, set SHOW_ADS = true
@@ -136,7 +136,7 @@ const SUPABASE_ANON_KEY = "";
 
 const VIDEOS = [
   // Owner: add videos here, newest first. Example:
-  // { id:"waterfalls-1", src:"videos/top3-waterfalls.mp4", name:"MrNandaTV",
+  // { id:"waterfalls-1", src:"videos/top3-waterfalls.mp4", name:"DollyFun",
   //   caption:"Top 3 Waterfalls 😍 #1 is unreal! #waterfall #nature #dollyfun" },
 ];
 
@@ -183,7 +183,7 @@ function render(){
       '<h2>' + (searching ? "No videos found" : "Videos coming soon") + '</h2>' +
       '<p>' + (searching
         ? "Try a different search word."
-        : "Welcome to Dolly Fun! New reels by MrNandaTV are on the way. Check back soon.") +
+        : "Welcome to Dolly Fun! New reels from the owner are on the way. Check back soon.") +
       '</p></section>';
     return;
   }
@@ -201,7 +201,7 @@ function reelEl(v){
   sec.innerHTML =
     '<video loop playsinline preload="metadata" ' + (soundOn ? "" : "muted") + ' src="' + esc(v.src) + '"></video>' +
     '<div class="paused-badge">▶</div><div class="heart-pop">♥</div>' +
-    '<div class="meta"><div class="name">@' + esc(v.name || "MrNandaTV") + '</div>' +
+    '<div class="meta"><div class="name">@' + esc(v.name || "DollyFun") + '</div>' +
     (v.caption ? '<div class="caption">' + esc(v.caption) + '</div>' : "") + '</div>' +
     '<div class="actions">' +
       '<button class="btn like' + (s.liked ? " liked" : "") + '" aria-label="Like">♥</button>' +

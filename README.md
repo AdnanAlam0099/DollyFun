@@ -1,6 +1,6 @@
 # Dolly Fun
 
-A short-video (reels) website by MrNandaTV. Live at https://adnanalam0099.github.io/DollyFun/
+A short-video (reels) website. Live at https://adnanalam0099.github.io/DollyFun/
 
 ## How it works
 
@@ -23,7 +23,7 @@ A short-video (reels) website by MrNandaTV. Live at https://adnanalam0099.github
 2. Add one line at the top of the `VIDEOS` list in `index.html`:
 
    ```js
-   { id:"unique-id", src:"videos/my-video.mp4", name:"MrNandaTV",
+   { id:"unique-id", src:"videos/my-video.mp4", name:"DollyFun",
      caption:"My caption #dollyfun" },
    ```
 
