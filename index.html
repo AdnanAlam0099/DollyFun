@@ -417,12 +417,41 @@ document.getElementById("uploadBtn").addEventListener("click",async()=>{
   if(!title){toast("Give the video a name.");return;}
   if(file.size>50*1024*1024){toast("Video is over 50 MB.");return;}
   const btn=document.getElementById("uploadBtn");
-  btn.disabled=true; btn.textContent="Uploading…";
+  btn.disabled=true; btn.textContent="Uploading 0%";
+  ownerStatus.textContent="Uploading… 0% — keep this tab open.";
   try{
+    const {data:sessData}=await sb.auth.getSession();
+    const token=sessData&&sessData.session?sessData.session.access_token:null;
+    if(!token) throw new Error("Not signed in. Sign in again, then upload.");
     const ext=(file.name.split(".").pop()||"mp4").toLowerCase().replace(/[^a-z0-9]/g,"")||"mp4";
     const path=Date.now()+"-"+Math.random().toString(36).slice(2,10)+"."+ext;
-    const up=await sb.storage.from("videos").upload(path,file,{contentType:file.type||"video/mp4",upsert:false});
-    if(up.error) throw up.error;
+    await new Promise((resolve,reject)=>{
+      const xhr=new XMLHttpRequest();
+      xhr.open("POST",SUPABASE_URL+"/storage/v1/object/videos/"+encodeURIComponent(path));
+      xhr.setRequestHeader("apikey",SUPABASE_ANON_KEY);
+      xhr.setRequestHeader("Authorization","Bearer "+token);
+      xhr.setRequestHeader("x-upsert","false");
+      xhr.setRequestHeader("Content-Type",file.type||"video/mp4");
+      xhr.timeout=3*60*1000;
+      xhr.upload.onprogress=(ev)=>{
+        if(ev.lengthComputable){
+          const pct=Math.round(ev.loaded/ev.total*100);
+          btn.textContent="Uploading "+pct+"%";
+          ownerStatus.textContent="Uploading… "+pct+"% — keep this tab open.";
+        }
+      };
+      xhr.onload=()=>{
+        if(xhr.status>=200&&xhr.status<300){ resolve(); return; }
+        let msg=xhr.responseText||"";
+        try{ const j=JSON.parse(msg); msg=j.message||j.error||msg; }catch(_){}
+        reject(new Error("Upload failed ("+xhr.status+"): "+msg));
+      };
+      xhr.onerror=()=>reject(new Error("Upload failed: network error. Check internet and try again."));
+      xhr.ontimeout=()=>reject(new Error("Upload timed out after 3 minutes. Try a smaller video or better internet."));
+      xhr.send(file);
+    });
+    btn.textContent="Saving…";
+    ownerStatus.textContent="Upload done. Saving video…";
     const pub=sb.storage.from("videos").getPublicUrl(path);
     const ins=await sb.from("videos").insert({title,caption,video_url:pub.data.publicUrl,storage_path:path});
     if(ins.error) throw ins.error;
@@ -431,7 +460,7 @@ document.getElementById("uploadBtn").addEventListener("click",async()=>{
     document.getElementById("uploadCaption").value="";
     ownerDialog.close(); await loadVideos(); feed.scrollTo({top:0});
     toast("Video uploaded! 🎉");
-  }catch(e){ console.error(e); toast(e.message||"Upload failed."); }
+  }catch(e){ console.error(e); toast(e.message||"Upload failed."); ownerStatus.textContent=e.message||"Upload failed. Try again."; }
   finally{ btn.disabled=false; btn.textContent="Upload video"; }
 });
 if(sb) sb.auth.onAuthStateChange((_e,session)=>{ownerUser=session?session.user:null;updateOwnerUI();});
