@@ -229,6 +229,40 @@ function socialFor(id){
 function saveSocial(){
   try { localStorage.setItem("dollyfun-social", JSON.stringify(social)); } catch(e){}
 }
+
+/* watched memory: returning viewers start at their first unwatched video.
+   Ids are stored per browser; new viewers have none, so they see the
+   normal newest-first feed. Watched videos stay in the feed after the
+   unwatched ones, and search still finds everything. */
+let watched = new Set();
+try {
+  const savedWatched = JSON.parse(localStorage.getItem("dollyfun-watched") || "[]");
+  if(Array.isArray(savedWatched)) watched = new Set(savedWatched.map(String));
+} catch(e){ watched = new Set(); }
+function saveWatched(){
+  try { localStorage.setItem("dollyfun-watched", JSON.stringify(Array.from(watched).slice(-1000))); } catch(e){}
+}
+function markWatched(id){
+  const key = String(id);
+  if(watched.has(key)) return;
+  watched.add(key);
+  saveWatched();
+}
+function orderFeed(list){
+  const unwatched = list.filter(v => !watched.has(String(v.id)));
+  const seen = list.filter(v => watched.has(String(v.id)));
+  if(list.length && !unwatched.length){
+    /* Everything watched: show all again, reshuffled, never empty. */
+    const all = list.slice();
+    for(let i = all.length - 1; i > 0; i--){
+      const j = Math.floor(Math.random() * (i + 1));
+      [all[i], all[j]] = [all[j], all[i]];
+    }
+    return all;
+  }
+  /* Unwatched first (newest-first within each group), watched after. */
+  return unwatched.concat(seen);
+}
 function toast(msg){
   toastEl.textContent = msg; toastEl.classList.add("show");
   clearTimeout(toastTimer);
@@ -306,6 +340,7 @@ function reelEl(v){
 }
 
 let observer = null;
+const watchedTimers = new WeakMap();
 function observeReels(){
   if(observer) observer.disconnect();
   observer = new IntersectionObserver(entries => {
@@ -315,7 +350,20 @@ function observeReels(){
       if(e.isIntersecting && e.intersectionRatio >= 0.6){
         vid.muted = !soundOn; vid.play().catch(()=>{});
         e.target.classList.remove("paused");
-      } else vid.pause();
+        /* Count as watched after a short dwell, so fast scroll-pasts
+           do not hide videos the viewer barely saw. */
+        if(!watchedTimers.has(e.target)){
+          const id = e.target.dataset.id;
+          watchedTimers.set(e.target, setTimeout(() => {
+            watchedTimers.delete(e.target);
+            if(id) markWatched(id);
+          }, 1200));
+        }
+      } else {
+        vid.pause();
+        const t = watchedTimers.get(e.target);
+        if(t){ clearTimeout(t); watchedTimers.delete(e.target); }
+      }
     });
   }, { root: feed, threshold: [0.6] });
   feed.querySelectorAll(".reel").forEach(r => observer.observe(r));
@@ -374,8 +422,9 @@ const searchDialog = document.getElementById("searchDialog");
 const searchInput = document.getElementById("searchInput");
 function applySearch(){
   const q = searchInput.value.trim().toLowerCase();
+  /* Search finds all videos, watched or not. */
   shown = q ? VIDEOS.filter(v => ((v.title||"") + " " + (v.caption||"") + " " + (v.name||"")).toLowerCase().includes(q))
-            : VIDEOS.slice();
+            : orderFeed(VIDEOS);
   searchDialog.close(); render();
   feed.scrollTo({ top:0 });
   toast(q ? shown.length + " video(s) found 🔍" : "Showing all videos");
@@ -384,7 +433,7 @@ document.getElementById("searchBtn").addEventListener("click", () => searchDialo
 document.getElementById("doSearch").addEventListener("click", applySearch);
 searchInput.addEventListener("keydown", e => { if(e.key === "Enter"){ e.preventDefault(); applySearch(); } });
 document.getElementById("clearSearch").addEventListener("click", () => {
-  searchInput.value = ""; shown = VIDEOS.slice();
+  searchInput.value = ""; shown = orderFeed(VIDEOS);
   searchDialog.close(); render(); feed.scrollTo({ top:0 });
 });
 
@@ -397,7 +446,7 @@ soundBtn.addEventListener("click", () => {
   toast(soundOn ? "Sound on 🔊" : "Sound off 🔇");
 });
 document.getElementById("homeBtn").addEventListener("click", () => {
-  shown = VIDEOS.slice(); render();
+  shown = orderFeed(VIDEOS); render();
   feed.scrollTo({ top:0, behavior:"smooth" });
 });
 const aboutDialog = document.getElementById("aboutDialog");
@@ -445,7 +494,12 @@ async function loadVideos(){
     const {data,error}=await sb.from("videos").select("id,title,caption,video_url,storage_path,created_at").order("created_at",{ascending:false});
     if(error){ console.error(error); feedLoaded=true; render(); return; }
     VIDEOS=(data||[]).map(r=>({id:r.id,title:r.title||"",name:"DollyFun",caption:r.caption||"",src:r.video_url}));
-    shown=VIDEOS.slice(); feedLoaded=true; render();
+    /* Drop watched ids for videos that no longer exist. */
+    const liveIds=new Set(VIDEOS.map(v=>String(v.id)));
+    const before=watched.size;
+    watched=new Set(Array.from(watched).filter(id=>liveIds.has(id)));
+    if(watched.size!==before) saveWatched();
+    shown=orderFeed(VIDEOS); feedLoaded=true; render();
   } finally { finishLoader(); }
 }
 function updateOwnerUI(){
