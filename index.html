@@ -84,9 +84,29 @@ dialog::backdrop{background:rgba(3,0,10,.74);backdrop-filter:blur(6px)}
 #toast{position:fixed;z-index:60;left:50%;bottom:calc(var(--nav-h) + 78px + env(safe-area-inset-bottom,0px));transform:translate(-50%,20px);opacity:0;pointer-events:none;background:rgba(28,18,44,.94);border:1px solid var(--line);padding:12px 20px;border-radius:999px;font-size:14.5px;font-weight:700;transition:.3s;max-width:92vw;text-align:center;box-shadow:0 14px 40px rgba(0,0,0,.5)}
 #toast.show{transform:translate(-50%,0);opacity:1}
 @media (min-width:720px){.reel video{object-fit:contain}.meta{left:max(16px,calc(50% - 300px))}.actions{right:max(12px,calc(50% - 320px))}}
+
+#loader{position:fixed;inset:0;z-index:100;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:28px;text-align:center;background:radial-gradient(120% 90% at 50% 0%,#3b1145 0%,#050308 68%);transition:opacity .45s ease,visibility .45s}
+#loader.done{opacity:0;visibility:hidden;pointer-events:none}
+#loader .play{width:92px;height:92px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:40px;color:#fff;background:linear-gradient(135deg,#ff7800,#ff2e7e);box-shadow:0 18px 50px rgba(255,46,126,.55);animation:loaderPulse 1.2s ease-in-out infinite}
+@keyframes loaderPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.07)}}
+#loader .brand{font-size:42px;font-weight:900;letter-spacing:-.5px;line-height:1}
+#loader .brand span{background:linear-gradient(90deg,#ff2e7e,#ff9a3d,#ffd166);-webkit-background-clip:text;background-clip:text;color:transparent}
+#loader .tag{font-size:12px;font-weight:800;letter-spacing:2.4px;text-transform:uppercase;color:var(--muted)}
+#loader .bar{width:min(78vw,340px);height:10px;border-radius:999px;background:rgba(255,255,255,.16);overflow:hidden}
+#loader .bar i{display:block;height:100%;width:0;border-radius:999px;background:linear-gradient(90deg,#ff2e7e,#ff9a3d,#ffd166);transition:width .15s ease}
+#loaderPct{font-size:22px;font-weight:900}
+#loader .msg{font-size:14px;color:var(--muted)}
 </style>
 </head>
 <body>
+<div id="loader" role="status" aria-label="Loading Dolly Fun">
+  <div class="play">▶</div>
+  <div class="brand">Dolly <span>Fun</span></div>
+  <div class="tag">Watch reels</div>
+  <div class="bar"><i id="loaderBar"></i></div>
+  <div id="loaderPct">0%</div>
+  <div class="msg">Loading videos…</div>
+</div>
 <header>
   <div class="logo">Dolly <span>Fun</span><small>Watch reels</small></div>
   <div class="head-btns"><button id="ownerBtn">Owner</button><button id="soundBtn" aria-label="Turn sound on or off">🔇</button></div>
@@ -197,6 +217,7 @@ const feed = document.getElementById("feed");
 const toastEl = document.getElementById("toast");
 let soundOn = false, currentId = null, toastTimer = null;
 let shown = VIDEOS.slice();
+let feedLoaded = false;
 
 /* likes/comments per visitor browser, keyed by video id */
 let social = {};
@@ -229,6 +250,7 @@ function adSlotEl(){
 
 function render(){
   feed.innerHTML = "";
+  if(!feedLoaded && !shown.length) return; /* loading screen is showing; no empty state yet */
   if(!shown.length){
     const searching = shown !== VIDEOS && VIDEOS.length;
     feed.innerHTML =
@@ -389,12 +411,42 @@ const ownerStatus=document.getElementById("ownerStatus");
 const loginBox=document.getElementById("loginBox");
 const uploadBox=document.getElementById("uploadBox");
 let ownerUser=null;
+/* loading screen: counts 0 -> 100 while the feed fetches */
+const loaderEl=document.getElementById("loader");
+const loaderBar=document.getElementById("loaderBar");
+const loaderPct=document.getElementById("loaderPct");
+let loadPct=0, loaderDone=false;
+function setLoadPct(n){
+  loadPct=Math.max(0,Math.min(100,Math.round(n)));
+  if(loaderBar) loaderBar.style.width=loadPct+"%";
+  if(loaderPct) loaderPct.textContent=loadPct+"%";
+}
+setLoadPct(0);
+const loaderTimer=setInterval(()=>{
+  if(loaderDone) return;
+  if(loadPct<90) setLoadPct(loadPct+Math.max(1,Math.round((90-loadPct)*0.08)));
+},90);
+function finishLoader(){
+  if(loaderDone) return;
+  loaderDone=true;
+  clearInterval(loaderTimer);
+  const step=setInterval(()=>{
+    if(loadPct>=100){
+      clearInterval(step);
+      setLoadPct(100);
+      setTimeout(()=>{ if(loaderEl) loaderEl.classList.add("done"); },180);
+      setTimeout(()=>{ if(loaderEl) loaderEl.remove(); },750);
+    } else setLoadPct(loadPct+Math.max(2,Math.round((100-loadPct)*0.35)));
+  },45);
+}
 async function loadVideos(){
-  if(!sb){ render(); return; }
-  const {data,error}=await sb.from("videos").select("id,title,caption,video_url,storage_path,created_at").order("created_at",{ascending:false});
-  if(error){ console.error(error); render(); return; }
-  VIDEOS=(data||[]).map(r=>({id:r.id,title:r.title||"",name:"DollyFun",caption:r.caption||"",src:r.video_url}));
-  shown=VIDEOS.slice(); render();
+  try{
+    if(!sb){ feedLoaded=true; render(); return; }
+    const {data,error}=await sb.from("videos").select("id,title,caption,video_url,storage_path,created_at").order("created_at",{ascending:false});
+    if(error){ console.error(error); feedLoaded=true; render(); return; }
+    VIDEOS=(data||[]).map(r=>({id:r.id,title:r.title||"",name:"DollyFun",caption:r.caption||"",src:r.video_url}));
+    shown=VIDEOS.slice(); feedLoaded=true; render();
+  } finally { finishLoader(); }
 }
 function updateOwnerUI(){
   const logged=!!ownerUser;
