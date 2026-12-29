@@ -119,7 +119,7 @@ dialog::backdrop{background:rgba(0,0,0,.72)}
     <input type="password" id="ownerPassword" autocomplete="current-password" placeholder="Your password">
     <div class="row wrap">
       <button class="btn-ghost" id="closeOwner">Close</button>
-      <button class="btn-ghost" id="signUpBtn">Create owner account</button>
+      
       <button class="btn-primary" id="signInBtn">Sign in</button>
     </div>
   </div>
@@ -396,15 +396,6 @@ document.getElementById("signInBtn").addEventListener("click",async()=>{
   const {data,error}=await sb.auth.signInWithPassword({email,password});
   if(error){toast(error.message);return;}
   ownerUser=data.user; updateOwnerUI(); toast("Welcome, owner! 🔐");
-});
-document.getElementById("signUpBtn").addEventListener("click",async()=>{
-  const email=document.getElementById("ownerEmail").value.trim();
-  const password=document.getElementById("ownerPassword").value;
-  if(!email||!password){toast("Enter email and password first.");return;}
-  const {data,error}=await sb.auth.signUp({email,password});
-  if(error){toast(error.message);return;}
-  if(data.session){ownerUser=data.user;updateOwnerUI();toast("Owner account created! 🎉");}
-  else toast("Check your email to confirm, then sign in.");
 });
 document.getElementById("signOutBtn").addEventListener("click",async()=>{
   await sb.auth.signOut(); ownerUser=null; updateOwnerUI(); toast("Signed out.");
