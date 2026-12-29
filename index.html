@@ -3,391 +3,218 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Dolly Fun — Watch & Upload Reels</title>
-<meta name="description" content="Dolly Fun — watch and upload short vertical reels.">
+<title>Dolly Fun — Watch Reels</title>
+<meta name="description" content="Dolly Fun — scroll and watch short vertical reels.">
 <style>
-  :root{
-    --pink:#ff2e7e; --pink2:#ff6aa9; --bg:#000; --panel:#17171d;
-    --text:#fff; --muted:#cfcfd8; --line:rgba(255,255,255,.16);
-    --nav-h:64px;
-  }
-  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
-  html,body{height:100%}
-  body{
-    background:var(--bg);color:var(--text);overflow:hidden;
-    font-family:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
-  }
-  button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
-  input,textarea{font:inherit}
-
-  /* ---------- top bar ---------- */
-  header{
-    position:fixed;top:0;left:0;right:0;z-index:30;
-    display:flex;align-items:center;justify-content:space-between;
-    padding:calc(12px + env(safe-area-inset-top,0px)) 16px 20px;
-    background:linear-gradient(to bottom,rgba(0,0,0,.65),transparent);
-    pointer-events:none;
-  }
-  header>*{pointer-events:auto}
-  .logo{font-size:24px;font-weight:800;letter-spacing:.2px;text-shadow:0 2px 10px rgba(0,0,0,.6)}
-  .logo span{color:var(--pink)}
-  .logo small{display:block;font-size:11px;font-weight:600;color:var(--muted);letter-spacing:.6px;text-transform:uppercase}
-  #soundBtn{
-    width:44px;height:44px;border-radius:50%;font-size:20px;
-    background:rgba(255,255,255,.16);backdrop-filter:blur(8px);
-    display:flex;align-items:center;justify-content:center;
-  }
-  #soundBtn:active{transform:scale(.94)}
-
-  /* ---------- feed ---------- */
-  #feed{
-    height:100dvh;overflow-y:auto;overscroll-behavior:contain;
-    scroll-snap-type:y mandatory;scrollbar-width:none;
-  }
-  #feed::-webkit-scrollbar{display:none}
-  .reel{
-    position:relative;height:100dvh;scroll-snap-align:start;scroll-snap-stop:always;
-    display:flex;align-items:center;justify-content:center;background:#0a0a0e;overflow:hidden;
-  }
-  .reel video{width:100%;height:100%;object-fit:cover;display:block;background:#000}
-  .reel::after{ /* soft bottom shade for readable text */
-    content:"";position:absolute;left:0;right:0;bottom:0;height:42%;
-    background:linear-gradient(to top,rgba(0,0,0,.72),transparent);pointer-events:none;
-  }
-  .meta{
-    position:absolute;z-index:5;left:16px;right:96px;
-    bottom:calc(var(--nav-h) + 18px + env(safe-area-inset-bottom,0px));
-    text-shadow:0 1px 8px rgba(0,0,0,.8);
-  }
-  .meta .name{font-weight:800;font-size:17px;margin-bottom:6px}
-  .meta .caption{font-size:15px;line-height:1.4;color:#f4f4f8;word-wrap:break-word;white-space:pre-wrap}
-  .meta .when{font-size:12px;color:var(--muted);margin-top:6px}
-
-  .actions{
-    position:absolute;z-index:5;right:12px;
-    bottom:calc(var(--nav-h) + 18px + env(safe-area-inset-bottom,0px));
-    display:flex;flex-direction:column;align-items:center;gap:8px;
-  }
-  .actions .btn{
-    width:52px;height:52px;border-radius:50%;font-size:24px;line-height:1;
-    background:rgba(255,255,255,.16);backdrop-filter:blur(8px);
-    display:flex;align-items:center;justify-content:center;transition:transform .15s;
-  }
-  .actions .btn:active{transform:scale(.9)}
-  .actions .count{font-size:12px;font-weight:700;text-shadow:0 1px 6px rgba(0,0,0,.9);margin-bottom:10px}
-  .actions .btn.liked{color:var(--pink);background:rgba(255,46,126,.22)}
-
-  .heart-pop{
-    position:absolute;z-index:8;left:50%;top:50%;font-size:110px;color:var(--pink);
-    transform:translate(-50%,-50%) scale(0);pointer-events:none;
-    text-shadow:0 6px 30px rgba(0,0,0,.5);
-  }
-  .heart-pop.show{animation:pop .7s ease forwards}
-  @keyframes pop{
-    0%{transform:translate(-50%,-50%) scale(0) rotate(-10deg);opacity:0}
-    35%{transform:translate(-50%,-50%) scale(1.15) rotate(4deg);opacity:1}
-    60%{transform:translate(-50%,-50%) scale(1);opacity:1}
-    100%{transform:translate(-50%,-62%) scale(1);opacity:0}
-  }
-  .paused-badge{
-    position:absolute;z-index:6;left:50%;top:50%;transform:translate(-50%,-50%);
-    width:76px;height:76px;border-radius:50%;font-size:34px;
-    background:rgba(0,0,0,.45);backdrop-filter:blur(6px);
-    display:none;align-items:center;justify-content:center;pointer-events:none;
-  }
-  .reel.paused .paused-badge{display:flex}
-
-  /* ---------- empty / loading ---------- */
-  .empty{
-    height:100dvh;scroll-snap-align:start;display:flex;flex-direction:column;
-    align-items:center;justify-content:center;text-align:center;gap:14px;
-    padding:24px 28px calc(var(--nav-h) + 24px);
-    background:radial-gradient(120% 90% at 50% 0%,#2a1030 0%,#000 62%);
-  }
-  .empty .big{font-size:64px}
-  .empty h2{font-size:26px}
-  .empty p{color:var(--muted);line-height:1.5;max-width:340px}
-  .cta{
-    margin-top:6px;background:linear-gradient(135deg,var(--pink),var(--pink2));
-    color:#fff;font-weight:800;font-size:16px;padding:14px 28px;border-radius:999px;
-    box-shadow:0 10px 28px rgba(255,46,126,.45);
-  }
-  .cta:active{transform:scale(.96)}
-  .spinner{
-    width:44px;height:44px;border-radius:50%;
-    border:4px solid rgba(255,255,255,.2);border-top-color:var(--pink);
-    animation:spin .8s linear infinite;
-  }
-  @keyframes spin{to{transform:rotate(360deg)}}
-
-  /* ---------- bottom nav ---------- */
-  nav{
-    position:fixed;left:0;right:0;bottom:0;z-index:30;height:calc(var(--nav-h) + env(safe-area-inset-bottom,0px));
-    padding-bottom:env(safe-area-inset-bottom,0px);
-    display:flex;align-items:center;justify-content:space-around;
-    background:rgba(8,8,12,.92);backdrop-filter:blur(14px);border-top:1px solid var(--line);
-  }
-  nav .tab{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:12px;font-weight:600;color:var(--muted);padding:6px 18px}
-  nav .tab .ic{font-size:22px;line-height:1}
-  nav .tab.active{color:#fff}
-  #addBtn{
-    width:56px;height:42px;border-radius:14px;font-size:30px;font-weight:800;line-height:1;color:#fff;
-    background:linear-gradient(135deg,var(--pink),var(--pink2));
-    box-shadow:0 8px 22px rgba(255,46,126,.5);
-    display:flex;align-items:center;justify-content:center;
-  }
-  #addBtn:active{transform:scale(.93)}
-
-  /* ---------- dialogs ---------- */
-  dialog{
-    border:0;border-radius:22px;padding:0;width:min(94vw,440px);max-height:92dvh;overflow:auto;
-    background:var(--panel);color:var(--text);box-shadow:0 24px 70px rgba(0,0,0,.7);
-  }
-  dialog::backdrop{background:rgba(0,0,0,.72);backdrop-filter:blur(3px)}
-  .sheet{padding:22px}
-  .sheet h2{font-size:21px;margin-bottom:4px}
-  .sheet .sub{color:var(--muted);font-size:14px;margin-bottom:16px;line-height:1.45}
-  .sheet label{display:block;font-size:13px;font-weight:700;color:var(--muted);margin:14px 0 6px}
-  .sheet input[type="text"],.sheet textarea{
-    width:100%;padding:13px 14px;border-radius:14px;color:#fff;
-    background:#0d0d13;border:1px solid var(--line);outline:none;resize:vertical;
-  }
-  .sheet input[type="text"]:focus,.sheet textarea:focus{border-color:var(--pink)}
-  .filebox{
-    display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;
-    padding:24px 16px;border:2px dashed rgba(255,255,255,.28);border-radius:16px;cursor:pointer;
-    color:var(--muted);font-size:14px;
-  }
-  .filebox .ic{font-size:36px}
-  .filebox.has{border-color:var(--pink);color:#fff}
-  .note{
-    margin-top:16px;padding:12px 14px;border-radius:14px;font-size:13.5px;line-height:1.5;
-    background:rgba(255,46,126,.13);border:1px solid rgba(255,46,126,.4);
-  }
-  .note.ok{background:rgba(46,204,140,.13);border-color:rgba(46,204,140,.45)}
-  .row{display:flex;gap:10px;justify-content:flex-end;margin-top:20px}
-  .btn-ghost{padding:12px 20px;border-radius:999px;background:rgba(255,255,255,.12);font-weight:700}
-  .btn-primary{
-    padding:12px 24px;border-radius:999px;font-weight:800;color:#fff;
-    background:linear-gradient(135deg,var(--pink),var(--pink2));
-  }
-  .btn-primary:disabled{opacity:.55}
-  progress{width:100%;height:8px;margin-top:14px;accent-color:var(--pink);display:none}
-
-  #commentList{max-height:42dvh;overflow:auto;margin:6px 0 4px}
-  #commentList .c{padding:10px 2px;border-bottom:1px solid var(--line);font-size:14.5px;line-height:1.45;word-wrap:break-word}
-  #commentList .none{color:var(--muted);padding:14px 2px;font-size:14px}
-
-  /* ---------- toast ---------- */
-  #toast{
-    position:fixed;z-index:60;left:50%;bottom:calc(var(--nav-h) + 26px + env(safe-area-inset-bottom,0px));
-    transform:translate(-50%,20px);opacity:0;pointer-events:none;
-    background:rgba(24,24,32,.96);border:1px solid var(--line);color:#fff;
-    padding:12px 20px;border-radius:999px;font-size:14.5px;font-weight:600;
-    box-shadow:0 12px 34px rgba(0,0,0,.55);transition:.28s ease;max-width:92vw;text-align:center;
-  }
-  #toast.show{transform:translate(-50%,0);opacity:1}
-
-  @media (min-width:720px){
-    .reel video{object-fit:contain}
-    .meta{left:max(16px,calc(50% - 300px))}
-    .actions{right:max(12px,calc(50% - 320px))}
-  }
+:root{--pink:#ff2e7e;--pink2:#ff6aa9;--muted:#cfcfd8;--line:rgba(255,255,255,.16);--nav-h:64px}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{background:#000;color:#fff;overflow:hidden;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+input{font:inherit}
+header{position:fixed;top:0;left:0;right:0;z-index:30;display:flex;align-items:center;justify-content:space-between;padding:calc(12px + env(safe-area-inset-top,0px)) 16px 20px;background:linear-gradient(to bottom,rgba(0,0,0,.65),transparent);pointer-events:none}
+header>*{pointer-events:auto}
+.logo{font-size:24px;font-weight:800;text-shadow:0 2px 10px rgba(0,0,0,.6)}
+.logo span{color:var(--pink)}
+.logo small{display:block;font-size:11px;font-weight:600;color:var(--muted);letter-spacing:.6px;text-transform:uppercase}
+#soundBtn{width:44px;height:44px;border-radius:50%;font-size:20px;background:rgba(255,255,255,.16);backdrop-filter:blur(8px);display:flex;align-items:center;justify-content:center}
+#feed{height:100dvh;overflow-y:auto;overscroll-behavior:contain;scroll-snap-type:y mandatory;scrollbar-width:none}
+#feed::-webkit-scrollbar{display:none}
+.reel{position:relative;height:100dvh;scroll-snap-align:start;scroll-snap-stop:always;display:flex;align-items:center;justify-content:center;background:#0a0a0e;overflow:hidden}
+.reel video{width:100%;height:100%;object-fit:cover;display:block;background:#000}
+.reel::after{content:"";position:absolute;left:0;right:0;bottom:0;height:42%;background:linear-gradient(to top,rgba(0,0,0,.72),transparent);pointer-events:none}
+.meta{position:absolute;z-index:5;left:16px;right:96px;bottom:calc(var(--nav-h) + 18px + env(safe-area-inset-bottom,0px));text-shadow:0 1px 8px rgba(0,0,0,.8)}
+.meta .name{font-weight:800;font-size:17px;margin-bottom:6px}
+.meta .caption{font-size:15px;line-height:1.4;white-space:pre-wrap;word-wrap:break-word}
+.actions{position:absolute;z-index:5;right:12px;bottom:calc(var(--nav-h) + 18px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;align-items:center;gap:8px}
+.actions .btn{width:52px;height:52px;border-radius:50%;font-size:24px;background:rgba(255,255,255,.16);backdrop-filter:blur(8px);display:flex;align-items:center;justify-content:center;transition:transform .15s}
+.actions .btn:active{transform:scale(.9)}
+.actions .count{font-size:12px;font-weight:700;text-shadow:0 1px 6px rgba(0,0,0,.9);margin-bottom:10px}
+.actions .btn.liked{color:var(--pink);background:rgba(255,46,126,.22)}
+.heart-pop{position:absolute;z-index:8;left:50%;top:50%;font-size:110px;color:var(--pink);transform:translate(-50%,-50%) scale(0);pointer-events:none;text-shadow:0 6px 30px rgba(0,0,0,.5)}
+.heart-pop.show{animation:pop .7s ease forwards}
+@keyframes pop{0%{transform:translate(-50%,-50%) scale(0) rotate(-10deg);opacity:0}35%{transform:translate(-50%,-50%) scale(1.15) rotate(4deg);opacity:1}60%{transform:translate(-50%,-50%) scale(1);opacity:1}100%{transform:translate(-50%,-62%) scale(1);opacity:0}}
+.paused-badge{position:absolute;z-index:6;left:50%;top:50%;transform:translate(-50%,-50%);width:76px;height:76px;border-radius:50%;font-size:34px;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;pointer-events:none}
+.reel.paused .paused-badge{display:flex}
+.empty{height:100dvh;scroll-snap-align:start;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:14px;padding:24px 28px calc(var(--nav-h) + 24px);background:radial-gradient(120% 90% at 50% 0%,#2a1030 0%,#000 62%)}
+.empty .big{font-size:64px}
+.empty h2{font-size:26px}
+.empty p{color:var(--muted);line-height:1.5;max-width:340px}
+.ad-slot{height:100dvh;scroll-snap-align:start;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:#101016;color:var(--muted)}
+nav{position:fixed;left:0;right:0;bottom:0;z-index:30;height:calc(var(--nav-h) + env(safe-area-inset-bottom,0px));padding-bottom:env(safe-area-inset-bottom,0px);display:flex;align-items:center;justify-content:space-around;background:rgba(8,8,12,.92);backdrop-filter:blur(14px);border-top:1px solid var(--line)}
+nav .tab{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:12px;font-weight:600;color:var(--muted);padding:6px 22px}
+nav .tab .ic{font-size:22px;line-height:1}
+nav .tab.active{color:#fff}
+dialog{border:0;border-radius:22px;padding:0;width:min(94vw,440px);max-height:92dvh;overflow:auto;background:#17171d;color:#fff;box-shadow:0 24px 70px rgba(0,0,0,.7)}
+dialog::backdrop{background:rgba(0,0,0,.72)}
+.sheet{padding:22px}
+.sheet h2{font-size:21px;margin-bottom:8px}
+.sheet p{color:var(--muted);line-height:1.55;font-size:14.5px}
+.sheet label{display:block;font-size:13px;font-weight:700;color:var(--muted);margin:14px 0 6px}
+.sheet input[type="text"],.sheet input[type="search"]{width:100%;padding:13px 14px;border-radius:14px;color:#fff;background:#0d0d13;border:1px solid var(--line);outline:none}
+.sheet input:focus{border-color:var(--pink)}
+.row{display:flex;gap:10px;justify-content:flex-end;margin-top:20px}
+.btn-ghost{padding:12px 20px;border-radius:999px;background:rgba(255,255,255,.12);font-weight:700}
+.btn-primary{padding:12px 24px;border-radius:999px;font-weight:800;color:#fff;background:linear-gradient(135deg,var(--pink),var(--pink2))}
+#commentList{max-height:42dvh;overflow:auto}
+#commentList .c{padding:10px 2px;border-bottom:1px solid var(--line);font-size:14.5px;line-height:1.45;word-wrap:break-word}
+#commentList .none{color:var(--muted);padding:14px 2px;font-size:14px}
+#toast{position:fixed;z-index:60;left:50%;bottom:calc(var(--nav-h) + 26px + env(safe-area-inset-bottom,0px));transform:translate(-50%,20px);opacity:0;pointer-events:none;background:rgba(24,24,32,.96);border:1px solid var(--line);padding:12px 20px;border-radius:999px;font-size:14.5px;font-weight:600;transition:.28s;max-width:92vw;text-align:center}
+#toast.show{transform:translate(-50%,0);opacity:1}
+@media (min-width:720px){.reel video{object-fit:contain}.meta{left:max(16px,calc(50% - 300px))}.actions{right:max(12px,calc(50% - 320px))}}
 </style>
 </head>
 <body>
-
 <header>
-  <div class="logo">Dolly <span>Fun</span><small>Watch &amp; upload reels</small></div>
-  <button id="soundBtn" aria-label="Turn sound on or off" title="Sound">🔇</button>
+  <div class="logo">Dolly <span>Fun</span><small>Watch reels</small></div>
+  <button id="soundBtn" aria-label="Turn sound on or off">🔇</button>
 </header>
 
 <main id="feed" aria-label="Dolly Fun video feed"></main>
 
 <nav>
   <button class="tab active" id="homeBtn"><span class="ic">🏠</span>Home</button>
-  <button id="addBtn" aria-label="Upload a video">+</button>
-  <button class="tab" id="profileBtn"><span class="ic">👤</span>Profile</button>
+  <button class="tab" id="searchBtn"><span class="ic">🔍</span>Search</button>
+  <button class="tab" id="aboutBtn"><span class="ic">👤</span>About</button>
 </nav>
 
-<dialog id="uploadDialog">
-  <div class="sheet">
-    <h2>Upload to Dolly Fun 🎬</h2>
-    <p class="sub">Pick a short vertical video (MP4, WebM or MOV, up to 50 MB).</p>
-
-    <label class="filebox" id="fileBox" for="fileInput">
-      <span class="ic">📱</span>
-      <span id="fileLabel">Tap to choose a video</span>
-    </label>
-    <input type="file" id="fileInput" accept="video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov" hidden>
-
-    <label for="nameInput">Your name (optional)</label>
-    <input type="text" id="nameInput" maxlength="40" placeholder="e.g. Adnan" autocomplete="off">
-
-    <label for="captionInput">Caption</label>
-    <textarea id="captionInput" rows="3" maxlength="300" placeholder="Write something fun… #dollyfun"></textarea>
-
-    <div class="note" id="uploadNote"></div>
-    <progress id="uploadProgress" max="100" value="0"></progress>
-
-    <div class="row">
-      <button class="btn-ghost" id="cancelUpload">Cancel</button>
-      <button class="btn-primary" id="doUpload">Upload</button>
-    </div>
+<dialog id="searchDialog"><div class="sheet">
+  <h2>Search Dolly Fun 🔍</h2>
+  <label for="searchInput">Search captions</label>
+  <input type="search" id="searchInput" placeholder="e.g. waterfall" autocomplete="off">
+  <div class="row">
+    <button class="btn-ghost" id="clearSearch">Clear</button>
+    <button class="btn-primary" id="doSearch">Search</button>
   </div>
-</dialog>
+</div></dialog>
 
-<dialog id="commentDialog">
-  <div class="sheet">
-    <h2>Comments 💬</h2>
-    <div id="commentList"></div>
-    <label for="commentInput">Add a comment</label>
-    <input type="text" id="commentInput" maxlength="300" placeholder="Say something nice…" autocomplete="off">
-    <div class="row">
-      <button class="btn-ghost" id="closeComments">Close</button>
-      <button class="btn-primary" id="postComment">Post</button>
-    </div>
+<dialog id="aboutDialog"><div class="sheet">
+  <h2>About Dolly Fun 🎬</h2>
+  <p>Dolly Fun is a short-video website by <b>MrNandaTV</b>. Scroll to watch reels, double-tap to like, and leave a comment. New videos are added by the owner — follow for more!</p>
+  <div class="row"><button class="btn-primary" id="closeAbout">Close</button></div>
+</div></dialog>
+
+<dialog id="commentDialog"><div class="sheet">
+  <h2>Comments 💬</h2>
+  <div id="commentList"></div>
+  <label for="commentInput">Add a comment</label>
+  <input type="text" id="commentInput" maxlength="300" placeholder="Say something nice…" autocomplete="off">
+  <div class="row">
+    <button class="btn-ghost" id="closeComments">Close</button>
+    <button class="btn-primary" id="postComment">Post</button>
   </div>
-</dialog>
+</div></dialog>
 
 <div id="toast" role="status"></div>
 
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 "use strict";
 /* ============================================================
-   Dolly Fun — public uploads setup
-   Paste your Supabase values below (see SUPABASE_SETUP.md):
-   - SUPABASE_URL      = your Project URL
-   - SUPABASE_ANON_KEY = your "anon public" key
-   NEVER paste the service_role key here — it must stay secret.
-   Leave both empty ("") to run in local-only mode.
+   Dolly Fun — OWNER-ONLY uploads
+   Viewers can only watch, like, comment and share. There is no
+   upload button for visitors.
+
+   HOW THE OWNER ADDS A VIDEO:
+   1. Put the video file in the "videos" folder of this repo
+      (keep it small, ideally under 6 MB, vertical MP4).
+   2. Add one line to the VIDEOS list below, newest first:
+      { id:"unique-id", src:"videos/my-video.mp4",
+        name:"MrNandaTV", caption:"My caption #dollyfun" },
+   3. Publish. Every visitor then sees the same videos.
+
+   ADS (later): when AdSense is approved, set SHOW_ADS = true
+   and put the AdSense code inside adSlotEl(). Until then no
+   ads are shown.
+
+   SUPABASE (optional, later): only needed if likes/comments
+   should be shared between all visitors. Watching works
+   without it. See SUPABASE_SETUP.md.
    ============================================================ */
+const SHOW_ADS = false;
 const SUPABASE_URL = "";
 const SUPABASE_ANON_KEY = "";
-const BUCKET = "videos";
-const MAX_BYTES = 50 * 1024 * 1024; // 50 MB
 
-const ONLINE = Boolean(SUPABASE_URL && SUPABASE_ANON_KEY && window.supabase);
-const sb = ONLINE ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
+const VIDEOS = [
+  // Owner: add videos here, newest first. Example:
+  // { id:"waterfalls-1", src:"videos/top3-waterfalls.mp4", name:"MrNandaTV",
+  //   caption:"Top 3 Waterfalls 😍 #1 is unreal! #waterfall #nature #dollyfun" },
+];
 
 const feed = document.getElementById("feed");
 const toastEl = document.getElementById("toast");
-let videos = [];        // {id,url,caption,name,likes,comments,created_at,liked}
-let soundOn = false;
-let currentCommentId = null;
-let toastTimer = null;
+let soundOn = false, currentId = null, toastTimer = null;
+let shown = VIDEOS.slice();
 
+/* likes/comments per visitor browser, keyed by video id */
+let social = {};
+try { social = JSON.parse(localStorage.getItem("dollyfun-social") || "{}"); } catch(e){ social = {}; }
+function socialFor(id){
+  if(!social[id]) social[id] = { likes:0, liked:false, comments:[] };
+  return social[id];
+}
+function saveSocial(){
+  try { localStorage.setItem("dollyfun-social", JSON.stringify(social)); } catch(e){}
+}
 function toast(msg){
-  toastEl.textContent = msg;
-  toastEl.classList.add("show");
+  toastEl.textContent = msg; toastEl.classList.add("show");
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => toastEl.classList.remove("show"), 2600);
 }
 function esc(s){
   return String(s == null ? "" : s).replace(/[&<>"']/g, c =>
-    ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
+    ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 }
-function fmt(n){ n = Number(n) || 0; return n >= 1000 ? (n/1000).toFixed(1).replace(/\.0$/,"") + "K" : String(n); }
-function whenText(iso){
-  if(!iso) return "";
-  const d = new Date(iso); if(isNaN(d)) return "";
-  const mins = Math.floor((Date.now() - d) / 60000);
-  if(mins < 1) return "just now";
-  if(mins < 60) return mins + " min ago";
-  const hrs = Math.floor(mins / 60);
-  if(hrs < 24) return hrs + (hrs === 1 ? " hour ago" : " hours ago");
-  const days = Math.floor(hrs / 24);
-  if(days < 30) return days + (days === 1 ? " day ago" : " days ago");
-  return d.toLocaleDateString();
+function fmt(n){ n = Number(n)||0; return n>=1000 ? (n/1000).toFixed(1).replace(/\.0$/,"")+"K" : String(n); }
+
+function adSlotEl(){
+  const sec = document.createElement("section");
+  sec.className = "ad-slot";
+  /* AdSense code goes here later. */
+  sec.innerHTML = "<div>Advertisement</div>";
+  return sec;
 }
 
-/* ---------------- data: local mode ---------------- */
-function loadLocal(){
-  try { videos = JSON.parse(localStorage.getItem("dollyfun") || "[]"); }
-  catch(e){ videos = []; }
-  if(!Array.isArray(videos)) videos = [];
-}
-function saveLocal(){
-  try { localStorage.setItem("dollyfun", JSON.stringify(videos)); }
-  catch(e){ toast("Storage full in this browser — video kept for this visit only."); }
-}
-
-/* ---------------- data: Supabase mode ---------------- */
-async function loadOnline(){
-  const { data, error } = await sb
-    .from("videos")
-    .select("id,url,caption,name,likes,comments,created_at")
-    .order("created_at", { ascending: false })
-    .limit(100);
-  if(error) throw error;
-  const likedIds = JSON.parse(localStorage.getItem("dollyfun-liked") || "[]");
-  videos = (data || []).map(r => ({
-    id: r.id, url: r.url, caption: r.caption || "", name: r.name || "",
-    likes: r.likes || 0, comments: Array.isArray(r.comments) ? r.comments : [],
-    created_at: r.created_at, liked: likedIds.includes(r.id)
-  }));
-}
-async function persistRow(v){
-  if(!ONLINE){ saveLocal(); return; }
-  const { error } = await sb.from("videos")
-    .update({ likes: v.likes, comments: v.comments }).eq("id", v.id);
-  if(error){ console.error(error); toast("Could not save — check your connection."); }
-  const likedIds = videos.filter(x => x.liked).map(x => x.id);
-  try { localStorage.setItem("dollyfun-liked", JSON.stringify(likedIds)); } catch(e){}
-}
-
-/* ---------------- rendering ---------------- */
-function render(keepScroll){
-  const pos = keepScroll ? feed.scrollTop : 0;
+function render(){
   feed.innerHTML = "";
-  if(!videos.length){
+  if(!shown.length){
+    const searching = shown !== VIDEOS && VIDEOS.length;
     feed.innerHTML =
-      '<section class="empty">' +
-        '<div class="big">🎬</div>' +
-        '<h2>Welcome to Dolly Fun!</h2>' +
-        '<p>No reels yet. Be the first — upload a short vertical video and it will appear here.</p>' +
-        '<button class="cta" id="emptyUpload">+ Upload your first reel</button>' +
-      '</section>';
-    document.getElementById("emptyUpload").addEventListener("click", openUpload);
+      '<section class="empty"><div class="big">🎬</div>' +
+      '<h2>' + (searching ? "No videos found" : "Videos coming soon") + '</h2>' +
+      '<p>' + (searching
+        ? "Try a different search word."
+        : "Welcome to Dolly Fun! New reels by MrNandaTV are on the way. Check back soon.") +
+      '</p></section>';
     return;
   }
-  videos.forEach(v => feed.appendChild(reelEl(v)));
+  shown.forEach((v, i) => {
+    feed.appendChild(reelEl(v));
+    if(SHOW_ADS && (i + 1) % 3 === 0 && i < shown.length - 1) feed.appendChild(adSlotEl());
+  });
   observeReels();
-  if(keepScroll) feed.scrollTop = pos;
 }
 
 function reelEl(v){
+  const s = socialFor(v.id);
   const sec = document.createElement("section");
-  sec.className = "reel";
-  sec.dataset.id = v.id;
-  const handle = "@" + (v.name ? v.name.replace(/\s+/g, "").toLowerCase() : "dollyfun");
+  sec.className = "reel"; sec.dataset.id = v.id;
   sec.innerHTML =
-    '<video loop playsinline preload="metadata" ' + (soundOn ? "" : "muted") + ' src="' + esc(v.url) + '"></video>' +
-    '<div class="paused-badge">▶</div>' +
-    '<div class="heart-pop">♥</div>' +
-    '<div class="meta">' +
-      '<div class="name">' + esc(handle) + '</div>' +
-      (v.caption ? '<div class="caption">' + esc(v.caption) + '</div>' : "") +
-      '<div class="when">' + esc(whenText(v.created_at)) + '</div>' +
-    '</div>' +
+    '<video loop playsinline preload="metadata" ' + (soundOn ? "" : "muted") + ' src="' + esc(v.src) + '"></video>' +
+    '<div class="paused-badge">▶</div><div class="heart-pop">♥</div>' +
+    '<div class="meta"><div class="name">@' + esc(v.name || "MrNandaTV") + '</div>' +
+    (v.caption ? '<div class="caption">' + esc(v.caption) + '</div>' : "") + '</div>' +
     '<div class="actions">' +
-      '<button class="btn like' + (v.liked ? " liked" : "") + '" aria-label="Like">♥</button>' +
-      '<div class="count like-count">' + fmt(v.likes) + '</div>' +
+      '<button class="btn like' + (s.liked ? " liked" : "") + '" aria-label="Like">♥</button>' +
+      '<div class="count like-count">' + fmt(s.likes) + '</div>' +
       '<button class="btn comment" aria-label="Comments">💬</button>' +
-      '<div class="count comment-count">' + fmt((v.comments || []).length) + '</div>' +
+      '<div class="count comment-count">' + fmt(s.comments.length) + '</div>' +
       '<button class="btn share" aria-label="Share">↗</button>' +
       '<div class="count">Share</div>' +
     '</div>';
-
   const vid = sec.querySelector("video");
   let tapTimer = null;
   vid.addEventListener("click", () => {
-    if(tapTimer){ // second tap = double-tap like
-      clearTimeout(tapTimer); tapTimer = null;
-      likeVideo(v, sec, true);
-      return;
-    }
+    if(tapTimer){ clearTimeout(tapTimer); tapTimer = null; likeVideo(v, sec, true); return; }
     tapTimer = setTimeout(() => {
       tapTimer = null;
       if(vid.paused){ vid.play().catch(()=>{}); sec.classList.remove("paused"); }
@@ -408,169 +235,82 @@ function observeReels(){
       const vid = e.target.querySelector("video");
       if(!vid) return;
       if(e.isIntersecting && e.intersectionRatio >= 0.6){
-        vid.muted = !soundOn;
-        vid.play().catch(()=>{});
+        vid.muted = !soundOn; vid.play().catch(()=>{});
         e.target.classList.remove("paused");
-      } else {
-        vid.pause();
-      }
+      } else vid.pause();
     });
   }, { root: feed, threshold: [0.6] });
   feed.querySelectorAll(".reel").forEach(r => observer.observe(r));
 }
 
 function likeVideo(v, sec, fromDoubleTap){
-  if(fromDoubleTap && v.liked){ popHeart(sec); return; }
-  v.liked = !v.liked;
-  v.likes = Math.max(0, (v.likes || 0) + (v.liked ? 1 : -1));
-  const btn = sec.querySelector(".like");
-  btn.classList.toggle("liked", v.liked);
-  sec.querySelector(".like-count").textContent = fmt(v.likes);
-  if(v.liked) popHeart(sec);
-  persistRow(v);
+  const s = socialFor(v.id);
+  if(fromDoubleTap && s.liked){ popHeart(sec); return; }
+  s.liked = !s.liked;
+  s.likes = Math.max(0, s.likes + (s.liked ? 1 : -1));
+  sec.querySelector(".like").classList.toggle("liked", s.liked);
+  sec.querySelector(".like-count").textContent = fmt(s.likes);
+  if(s.liked) popHeart(sec);
+  saveSocial();
 }
 function popHeart(sec){
   const h = sec.querySelector(".heart-pop");
   h.classList.remove("show"); void h.offsetWidth; h.classList.add("show");
 }
 async function shareSite(){
-  const data = { title: "Dolly Fun — Watch & Upload Reels", text: "Watch reels on Dolly Fun 🎬", url: location.href };
+  const data = { title:"Dolly Fun — Watch Reels", text:"Watch reels on Dolly Fun 🎬", url:location.href };
   try {
-    if(navigator.share){ await navigator.share(data); }
+    if(navigator.share) await navigator.share(data);
     else { await navigator.clipboard.writeText(location.href); toast("Link copied — share Dolly Fun! 🔗"); }
-  } catch(e){ /* user cancelled */ }
+  } catch(e){}
 }
 
-/* ---------------- comments ---------------- */
+/* comments */
 const commentDialog = document.getElementById("commentDialog");
 const commentList = document.getElementById("commentList");
 const commentInput = document.getElementById("commentInput");
-
-function openComments(id){
-  currentCommentId = id;
-  drawComments();
-  commentDialog.showModal();
-}
+function openComments(id){ currentId = id; drawComments(); commentDialog.showModal(); }
 function drawComments(){
-  const v = videos.find(x => String(x.id) === String(currentCommentId));
-  const list = v && Array.isArray(v.comments) ? v.comments : [];
+  const list = socialFor(currentId).comments;
   commentList.innerHTML = list.length
     ? list.map(c => '<div class="c">' + esc(c) + '</div>').join("")
     : '<div class="none">No comments yet — be the first! 💬</div>';
 }
-document.getElementById("postComment").addEventListener("click", async () => {
+document.getElementById("postComment").addEventListener("click", () => {
   const text = commentInput.value.trim();
   if(!text){ toast("Write a comment first."); return; }
-  const v = videos.find(x => String(x.id) === String(currentCommentId));
-  if(!v) return;
-  v.comments = Array.isArray(v.comments) ? v.comments : [];
-  v.comments.push(text.slice(0, 300));
+  const s = socialFor(currentId);
+  s.comments.push(text.slice(0,300));
   commentInput.value = "";
-  drawComments();
-  const sec = feed.querySelector('.reel[data-id="' + CSS.escape(String(v.id)) + '"]');
-  if(sec) sec.querySelector(".comment-count").textContent = fmt(v.comments.length);
-  await persistRow(v);
+  drawComments(); saveSocial();
+  const sec = feed.querySelector('.reel[data-id="' + CSS.escape(String(currentId)) + '"]');
+  if(sec) sec.querySelector(".comment-count").textContent = fmt(s.comments.length);
 });
 commentInput.addEventListener("keydown", e => {
   if(e.key === "Enter"){ e.preventDefault(); document.getElementById("postComment").click(); }
 });
 document.getElementById("closeComments").addEventListener("click", () => commentDialog.close());
 
-/* ---------------- upload ---------------- */
-const uploadDialog = document.getElementById("uploadDialog");
-const fileInput = document.getElementById("fileInput");
-const fileBox = document.getElementById("fileBox");
-const fileLabel = document.getElementById("fileLabel");
-const nameInput = document.getElementById("nameInput");
-const captionInput = document.getElementById("captionInput");
-const uploadNote = document.getElementById("uploadNote");
-const doUpload = document.getElementById("doUpload");
-const progress = document.getElementById("uploadProgress");
-
-uploadNote.className = "note" + (ONLINE ? " ok" : "");
-uploadNote.textContent = ONLINE
-  ? "🌍 Public uploads are ON — your video will be visible to everyone who opens Dolly Fun."
-  : "⚠️ Public uploads are not connected yet, so this video will only show in your own browser. " +
-    "The owner can connect Supabase (see SUPABASE_SETUP.md) to make uploads public for everyone.";
-
-function openUpload(){
-  nameInput.value = localStorage.getItem("dollyfun-name") || "";
-  uploadDialog.showModal();
+/* search */
+const searchDialog = document.getElementById("searchDialog");
+const searchInput = document.getElementById("searchInput");
+function applySearch(){
+  const q = searchInput.value.trim().toLowerCase();
+  shown = q ? VIDEOS.filter(v => ((v.caption||"") + " " + (v.name||"")).toLowerCase().includes(q))
+            : VIDEOS.slice();
+  searchDialog.close(); render();
+  feed.scrollTo({ top:0 });
+  toast(q ? shown.length + " video(s) found 🔍" : "Showing all videos");
 }
-document.getElementById("addBtn").addEventListener("click", openUpload);
-document.getElementById("cancelUpload").addEventListener("click", () => uploadDialog.close());
-
-fileInput.addEventListener("change", () => {
-  const f = fileInput.files[0];
-  if(f){
-    fileBox.classList.add("has");
-    fileLabel.textContent = "🎞️ " + f.name + " (" + (f.size / 1048576).toFixed(1) + " MB)";
-  } else {
-    fileBox.classList.remove("has");
-    fileLabel.textContent = "Tap to choose a video";
-  }
+document.getElementById("searchBtn").addEventListener("click", () => searchDialog.showModal());
+document.getElementById("doSearch").addEventListener("click", applySearch);
+searchInput.addEventListener("keydown", e => { if(e.key === "Enter"){ e.preventDefault(); applySearch(); } });
+document.getElementById("clearSearch").addEventListener("click", () => {
+  searchInput.value = ""; shown = VIDEOS.slice();
+  searchDialog.close(); render(); feed.scrollTo({ top:0 });
 });
 
-doUpload.addEventListener("click", async () => {
-  const f = fileInput.files[0];
-  if(!f){ toast("Choose a video first 📱"); return; }
-  if(!/^video\/(mp4|webm|quicktime)$/.test(f.type) && !/\.(mp4|webm|mov)$/i.test(f.name)){
-    toast("Please choose an MP4, WebM or MOV video."); return;
-  }
-  if(f.size > MAX_BYTES){ toast("Video is too big — maximum 50 MB."); return; }
-
-  const name = nameInput.value.trim().slice(0, 40);
-  const caption = captionInput.value.trim().slice(0, 300);
-  try { localStorage.setItem("dollyfun-name", name); } catch(e){}
-
-  doUpload.disabled = true;
-  doUpload.textContent = "Uploading…";
-  progress.style.display = "block";
-  progress.removeAttribute("value"); // indeterminate
-
-  try {
-    if(ONLINE){
-      const ext = (f.name.split(".").pop() || "mp4").toLowerCase().replace(/[^a-z0-9]/g, "") || "mp4";
-      const path = Date.now() + "-" + Math.random().toString(36).slice(2, 10) + "." + ext;
-      const up = await sb.storage.from(BUCKET).upload(path, f, { contentType: f.type || "video/mp4" });
-      if(up.error) throw up.error;
-      const { data: pub } = sb.storage.from(BUCKET).getPublicUrl(path);
-      const row = { url: pub.publicUrl, caption, name, likes: 0, comments: [] };
-      const ins = await sb.from("videos").insert(row).select().single();
-      if(ins.error) throw ins.error;
-      videos.unshift({ ...ins.data, comments: [], liked: false });
-      toast("Uploaded! Everyone can see it now 🌍");
-    } else {
-      const dataUrl = await new Promise((res, rej) => {
-        const r = new FileReader();
-        r.onload = () => res(r.result);
-        r.onerror = rej;
-        r.readAsDataURL(f);
-      });
-      videos.unshift({
-        id: "local-" + Date.now(), url: dataUrl, caption, name,
-        likes: 0, comments: [], created_at: new Date().toISOString(), liked: false
-      });
-      saveLocal();
-      toast("Saved in your browser (public uploads not connected yet).");
-    }
-    fileInput.value = ""; captionInput.value = "";
-    fileBox.classList.remove("has");
-    fileLabel.textContent = "Tap to choose a video";
-    uploadDialog.close();
-    render(false);
-    feed.scrollTo({ top: 0, behavior: "smooth" });
-  } catch(err){
-    console.error(err);
-    toast("Upload failed — please try again.");
-  } finally {
-    doUpload.disabled = false;
-    doUpload.textContent = "Upload";
-    progress.style.display = "none";
-  }
-});
-
-/* ---------------- nav & sound ---------------- */
+/* nav & sound */
 const soundBtn = document.getElementById("soundBtn");
 soundBtn.addEventListener("click", () => {
   soundOn = !soundOn;
@@ -579,30 +319,14 @@ soundBtn.addEventListener("click", () => {
   toast(soundOn ? "Sound on 🔊" : "Sound off 🔇");
 });
 document.getElementById("homeBtn").addEventListener("click", () => {
-  feed.scrollTo({ top: 0, behavior: "smooth" });
+  shown = VIDEOS.slice(); render();
+  feed.scrollTo({ top:0, behavior:"smooth" });
 });
-document.getElementById("profileBtn").addEventListener("click", () => {
-  const name = localStorage.getItem("dollyfun-name") || "";
-  toast(name ? "👤 @" + name.replace(/\s+/g, "").toLowerCase() + " on Dolly Fun — " + videos.length + " reel(s) in the feed"
-             : "👤 Dolly Fun profile — upload a reel and add your name!");
-});
+const aboutDialog = document.getElementById("aboutDialog");
+document.getElementById("aboutBtn").addEventListener("click", () => aboutDialog.showModal());
+document.getElementById("closeAbout").addEventListener("click", () => aboutDialog.close());
 
-/* ---------------- start ---------------- */
-(async function init(){
-  feed.innerHTML =
-    '<section class="empty"><div class="spinner"></div><h2>Dolly Fun</h2><p>Loading reels…</p></section>';
-  if(ONLINE){
-    try { await loadOnline(); }
-    catch(err){
-      console.error(err);
-      toast("Could not load public videos — showing local ones.");
-      loadLocal();
-    }
-  } else {
-    loadLocal();
-  }
-  render(false);
-})();
+render();
 </script>
 </body>
 </html>
