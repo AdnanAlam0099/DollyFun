@@ -550,7 +550,7 @@ document.getElementById("uploadBtn").addEventListener("click",async()=>{
       xhr.setRequestHeader("Authorization","Bearer "+token);
       xhr.setRequestHeader("x-upsert","false");
       xhr.setRequestHeader("Content-Type",file.type||"video/mp4");
-      xhr.timeout=3*60*1000;
+      xhr.timeout=0; // no time limit, upload until finished
       xhr.upload.onprogress=(ev)=>{
         if(ev.lengthComputable){
           const pct=Math.round(ev.loaded/ev.total*100);
